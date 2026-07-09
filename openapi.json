@@ -1,0 +1,1123 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/projects": {
+      "get": {
+        "description": "Returns every project with its apartment count, ordered by name. Backs the project filter on the listing page and the project picker on the create form.",
+        "operationId": "listProjects",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List all projects",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/apartments": {
+      "get": {
+        "description": "Paginated listing with optional search (unit name, unit number, or project name), filters (project, bedrooms, price range, status) and sorting.",
+        "operationId": "listApartments",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "1-based page number",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 12,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive substring match against unit name, unit number, or project name",
+            "schema": {
+              "maxLength": 200,
+              "example": "palm",
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "required": false,
+            "in": "query",
+            "description": "Only apartments in this project",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minBedrooms",
+            "required": false,
+            "in": "query",
+            "description": "Minimum number of bedrooms",
+            "schema": {
+              "minimum": 0,
+              "maximum": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minPrice",
+            "required": false,
+            "in": "query",
+            "description": "Minimum price (inclusive)",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "required": false,
+            "in": "query",
+            "description": "Maximum price (inclusive)",
+            "schema": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ApartmentStatus"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ApartmentSortOption"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/ApartmentListItemDto"
+                          }
+                        }
+                      },
+                      "required": [
+                        "data"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List apartments",
+        "tags": [
+          "apartments"
+        ]
+      },
+      "post": {
+        "description": "Creates a listing attached to an existing project (projectId) or to a project created/reused by name (projectName). Photos are attached afterwards via the presign + confirm endpoints.",
+        "operationId": "createApartment",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApartmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentDetailsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "projectId does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unit number already exists in the project",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add an apartment",
+        "tags": [
+          "apartments"
+        ]
+      }
+    },
+    "/api/v1/apartments/{id}": {
+      "get": {
+        "operationId": "getApartment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Apartment id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get apartment details",
+        "tags": [
+          "apartments"
+        ]
+      }
+    },
+    "/api/v1/apartments/{id}/images/presign": {
+      "post": {
+        "description": "Issues short-lived S3 POST policies so the browser can upload photos directly to object storage. Size and content-type limits are baked into the signed policy and enforced by the storage layer itself. After uploading, call the confirm endpoint with the returned keys.",
+        "operationId": "requestImageUploads",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Apartment id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestImageUploadsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RequestImageUploadsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported type, file too large, or photo limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request presigned photo uploads",
+        "tags": [
+          "apartments"
+        ]
+      }
+    },
+    "/api/v1/apartments/{id}/images/confirm": {
+      "post": {
+        "description": "Verifies each uploaded object in storage (existence, size, content type) and attaches it to the apartment. Returns the updated apartment details.",
+        "operationId": "confirmImageUploads",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Apartment id",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmImageUploadsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentDetailsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Object missing from storage or violating limits",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Object already confirmed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm uploaded photos",
+        "tags": [
+          "apartments"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "description": "Verifies the API process is up and the database is reachable. Used by the docker-compose healthcheck to gate dependent services.",
+        "operationId": "check",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Liveness and readiness probe",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Nawy Apartments API",
+    "description": "REST API for browsing and managing apartment listings.\n\nAll endpoints are prefixed with `/api/v1`. Errors always use a single envelope shape (see the `ErrorResponseDto` schema). Apartment photos are uploaded directly to S3-compatible object storage via presigned POST policies issued by this API.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "apartments",
+      "description": "Listing, details, creation, and photo uploads"
+    },
+    {
+      "name": "projects",
+      "description": "Real-estate projects (compounds) that apartments belong to"
+    },
+    {
+      "name": "health",
+      "description": "Service health probe"
+    }
+  ],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "ProjectResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "3f8b9a52-4c1d-4f6e-9b1a-2d7c8e5f0a11"
+          },
+          "name": {
+            "type": "string",
+            "example": "Palm Hills October"
+          },
+          "city": {
+            "type": "string",
+            "example": "6th of October City",
+            "nullable": true
+          },
+          "apartmentCount": {
+            "type": "number",
+            "example": 4,
+            "description": "Number of apartments listed in this project"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city",
+          "apartmentCount"
+        ]
+      },
+      "PaginationMetaDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "example": 1
+          },
+          "pageSize": {
+            "type": "number",
+            "example": 12
+          },
+          "totalItems": {
+            "type": "number",
+            "example": 42
+          },
+          "totalPages": {
+            "type": "number",
+            "example": 4
+          }
+        },
+        "required": [
+          "page",
+          "pageSize",
+          "totalItems",
+          "totalPages"
+        ]
+      },
+      "PaginatedResponseDto": {
+        "type": "object",
+        "properties": {
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "meta"
+        ]
+      },
+      "ApartmentStatus": {
+        "type": "string",
+        "enum": [
+          "AVAILABLE",
+          "RESERVED",
+          "SOLD"
+        ]
+      },
+      "ProjectSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Palm Hills October"
+          },
+          "city": {
+            "type": "string",
+            "example": "6th of October City",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city"
+        ]
+      },
+      "ApartmentImageDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string",
+            "example": "apartments/0b9dc3a0-…/a1b2c3d4.jpg",
+            "description": "Object key inside the storage bucket (stable identifier)"
+          },
+          "url": {
+            "type": "string",
+            "example": "http://localhost:9000/apartment-images/apartments/0b9dc3a0-…/a1b2c3d4.jpg",
+            "description": "Public URL derived from the key at read time"
+          },
+          "isCover": {
+            "type": "boolean",
+            "example": true
+          },
+          "sortOrder": {
+            "type": "number",
+            "example": 0
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "url",
+          "isCover",
+          "sortOrder"
+        ]
+      },
+      "ApartmentListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitName": {
+            "type": "string",
+            "example": "Garden-View Two-Bedroom"
+          },
+          "unitNumber": {
+            "type": "string",
+            "example": "B2-14"
+          },
+          "price": {
+            "type": "number",
+            "example": 4850000,
+            "description": "Price in whole currency units"
+          },
+          "currency": {
+            "type": "string",
+            "example": "EGP"
+          },
+          "bedrooms": {
+            "type": "number",
+            "example": 2
+          },
+          "bathrooms": {
+            "type": "number",
+            "example": 2
+          },
+          "areaSqm": {
+            "type": "number",
+            "example": 145,
+            "description": "Total area in m²"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApartmentStatus"
+              }
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummaryDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-07-08T12:34:56.000Z"
+          },
+          "coverImage": {
+            "nullable": true,
+            "description": "The cover photo, or null when no photos are attached yet",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApartmentImageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "unitName",
+          "unitNumber",
+          "price",
+          "currency",
+          "bedrooms",
+          "bathrooms",
+          "areaSqm",
+          "status",
+          "project",
+          "createdAt"
+        ]
+      },
+      "ApartmentSortOption": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "price_asc",
+          "price_desc"
+        ]
+      },
+      "ValidationErrorDetailDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "example": "price",
+            "description": "Dot-separated path of the offending field"
+          },
+          "messages": {
+            "example": [
+              "price must be a positive number"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "field",
+          "messages"
+        ]
+      },
+      "ErrorResponseDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 404
+          },
+          "error": {
+            "type": "string",
+            "example": "Not Found",
+            "description": "HTTP reason phrase"
+          },
+          "message": {
+            "type": "string",
+            "example": "Apartment with id \"0b9dc3a0-…\" was not found",
+            "description": "Human-readable explanation of the failure"
+          },
+          "details": {
+            "description": "Field-level validation problems (present on 400 validation failures)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationErrorDetailDto"
+            }
+          },
+          "path": {
+            "type": "string",
+            "example": "/api/v1/apartments/0b9dc3a0-…"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-07-08T12:34:56.000Z"
+          }
+        },
+        "required": [
+          "statusCode",
+          "error",
+          "message",
+          "path",
+          "timestamp"
+        ]
+      },
+      "ApartmentDetailsDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "unitName": {
+            "type": "string",
+            "example": "Garden-View Two-Bedroom"
+          },
+          "unitNumber": {
+            "type": "string",
+            "example": "B2-14"
+          },
+          "price": {
+            "type": "number",
+            "example": 4850000,
+            "description": "Price in whole currency units"
+          },
+          "currency": {
+            "type": "string",
+            "example": "EGP"
+          },
+          "bedrooms": {
+            "type": "number",
+            "example": 2
+          },
+          "bathrooms": {
+            "type": "number",
+            "example": 2
+          },
+          "areaSqm": {
+            "type": "number",
+            "example": 145,
+            "description": "Total area in m²"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApartmentStatus"
+              }
+            ]
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectSummaryDto"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-07-08T12:34:56.000Z"
+          },
+          "description": {
+            "type": "string",
+            "example": "Bright two-bedroom apartment overlooking the central lagoon…"
+          },
+          "floor": {
+            "type": "number",
+            "example": 7,
+            "nullable": true
+          },
+          "amenities": {
+            "example": [
+              "Balcony",
+              "Underground parking"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "images": {
+            "description": "Cover photo first, then by sort order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApartmentImageDto"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-07-08T12:34:56.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "unitName",
+          "unitNumber",
+          "price",
+          "currency",
+          "bedrooms",
+          "bathrooms",
+          "areaSqm",
+          "status",
+          "project",
+          "createdAt",
+          "description",
+          "floor",
+          "amenities",
+          "images",
+          "updatedAt"
+        ]
+      },
+      "CreateApartmentDto": {
+        "type": "object",
+        "properties": {
+          "unitName": {
+            "type": "string",
+            "example": "Garden-View Two-Bedroom",
+            "maxLength": 120
+          },
+          "unitNumber": {
+            "type": "string",
+            "example": "B2-14",
+            "maxLength": 30,
+            "description": "Unique within the project"
+          },
+          "price": {
+            "type": "number",
+            "example": 4850000,
+            "description": "Listing price in whole currency units (max 2 decimal places)"
+          },
+          "currency": {
+            "type": "string",
+            "example": "EGP",
+            "default": "EGP",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "bedrooms": {
+            "type": "number",
+            "example": 2,
+            "minimum": 0,
+            "maximum": 20,
+            "description": "0 means studio"
+          },
+          "bathrooms": {
+            "type": "number",
+            "example": 2,
+            "minimum": 1,
+            "maximum": 20
+          },
+          "areaSqm": {
+            "type": "number",
+            "example": 145,
+            "minimum": 1,
+            "maximum": 10000,
+            "description": "Total area in m²"
+          },
+          "floor": {
+            "type": "number",
+            "example": 7,
+            "minimum": 0,
+            "maximum": 200
+          },
+          "description": {
+            "type": "string",
+            "example": "Bright two-bedroom apartment overlooking the central lagoon, with a fitted kitchen and a south-facing balcony.",
+            "maxLength": 5000
+          },
+          "amenities": {
+            "example": [
+              "Balcony",
+              "Underground parking",
+              "Clubhouse access"
+            ],
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "default": "AVAILABLE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApartmentStatus"
+              }
+            ]
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Attach to an existing project. Provide exactly one of projectId or projectName."
+          },
+          "projectName": {
+            "type": "string",
+            "example": "Palm Hills October",
+            "maxLength": 120,
+            "description": "Create the project on the fly (or reuse it if the name already exists). Provide exactly one of projectId or projectName."
+          },
+          "projectCity": {
+            "type": "string",
+            "example": "6th of October City",
+            "maxLength": 120,
+            "description": "Optional city — only used when creating a new project via projectName"
+          }
+        },
+        "required": [
+          "unitName",
+          "unitNumber",
+          "price",
+          "bedrooms",
+          "bathrooms",
+          "areaSqm",
+          "description"
+        ]
+      },
+      "ImageUploadRequestDto": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "type": "string",
+            "example": "living-room.jpg",
+            "maxLength": 200,
+            "description": "Original file name (informational only — storage keys are server-generated)"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "example": "image/jpeg"
+          },
+          "sizeBytes": {
+            "type": "number",
+            "example": 412345,
+            "description": "Exact file size in bytes — validated against the configured limit"
+          }
+        },
+        "required": [
+          "fileName",
+          "contentType",
+          "sizeBytes"
+        ]
+      },
+      "RequestImageUploadsDto": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImageUploadRequestDto"
+            }
+          }
+        },
+        "required": [
+          "files"
+        ]
+      },
+      "PresignedUploadDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "apartments/0b9dc3a0-…/f3d1a5c2.jpg",
+            "description": "Server-generated object key — echo it back to the confirm endpoint after uploading"
+          },
+          "url": {
+            "type": "string",
+            "example": "http://localhost:9000/apartment-images",
+            "description": "URL to POST the multipart/form-data upload to"
+          },
+          "fields": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Signed policy fields that must be included in the form data before the file field"
+          },
+          "expiresInSeconds": {
+            "type": "number",
+            "example": 300
+          }
+        },
+        "required": [
+          "key",
+          "url",
+          "fields",
+          "expiresInSeconds"
+        ]
+      },
+      "RequestImageUploadsResponseDto": {
+        "type": "object",
+        "properties": {
+          "uploads": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PresignedUploadDto"
+            }
+          },
+          "maxSizeBytes": {
+            "type": "number",
+            "example": 5242880,
+            "description": "Hard per-file size limit (bytes) enforced by the storage policy"
+          }
+        },
+        "required": [
+          "uploads",
+          "maxSizeBytes"
+        ]
+      },
+      "ConfirmImageDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "example": "apartments/0b9dc3a0-…/f3d1a5c2.jpg",
+            "description": "Object key returned by the presign endpoint"
+          },
+          "isCover": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mark as the cover photo. If none is marked and the apartment has no cover yet, the first image becomes the cover."
+          },
+          "sortOrder": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Display position (defaults to append order)"
+          }
+        },
+        "required": [
+          "key"
+        ]
+      },
+      "ConfirmImageUploadsDto": {
+        "type": "object",
+        "properties": {
+          "images": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfirmImageDto"
+            }
+          }
+        },
+        "required": [
+          "images"
+        ]
+      },
+      "HealthResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "database": {
+            "type": "string",
+            "example": "up"
+          },
+          "uptimeSeconds": {
+            "type": "number",
+            "example": 3600,
+            "description": "Process uptime in seconds"
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-07-08T12:34:56.000Z"
+          }
+        },
+        "required": [
+          "status",
+          "database",
+          "uptimeSeconds",
+          "timestamp"
+        ]
+      }
+    }
+  }
+}

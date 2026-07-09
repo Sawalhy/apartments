@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens — "editorial real-estate" theme.
+ * Warm paper background, ink text, a single deep-emerald accent, hairline
+ * borders instead of drop shadows. Every color used in the app is defined
+ * here; components reference tokens only (bg-canvas, text-ink, border-line…).
+ */
+@theme {
+  --color-canvas: #faf8f4; /* warm off-white page background */
+  --color-surface: #ffffff; /* cards and inputs */
+  --color-ink: #211d19; /* primary text (warm near-black) */
+  --color-ink-soft: #5c554d; /* secondary text */
+  --color-ink-faint: #a39b8d; /* placeholders, disabled */
+  --color-line: #e8e2d8; /* hairline borders */
+  --color-accent: #175943; /* deep emerald */
+  --color-accent-deep: #0e4433;
+  --color-accent-soft: #e5efea;
+  --color-amber-ink: #8a5a18; /* "reserved" badge text */
+  --color-amber-soft: #f7ebd6;
+  --color-danger: #b3372b;
+  --color-danger-soft: #fbedea;
+
+  --font-display: var(--font-fraunces);
+  --font-body: var(--font-inter);
+}
+
+@layer base {
+  body {
+    @apply bg-canvas font-body text-ink antialiased;
+  }
+
+  ::selection {
+    @apply bg-accent-soft text-accent-deep;
+  }
+}

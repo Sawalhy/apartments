@@ -1,0 +1,104 @@
+# Nawy Apartments — full stack in one command:
+#
+#   docker compose up --build
+#
+# Services:
+#   frontend   Next.js app            http://localhost:3000
+#   backend    NestJS REST API        http://localhost:4000  (Swagger: /api/docs)
+#   postgres   PostgreSQL 16
+#   minio      S3-compatible storage  http://localhost:9000  (console: :9001)
+#
+# Every variable has a working default — no .env file is required.
+# See .env.example for what can be overridden (e.g. storage credentials/limits).
+
+name: nawy-apartments
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nawy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nawy_local_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-nawy_apartments}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nawy} -d ${POSTGRES_DB:-nawy_apartments}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  minio:
+    # Pinned release (last series with the full web console — handy for inspecting uploads).
+    image: minio/minio:RELEASE.2025-04-08T15-41-24Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-nawy-storage}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-nawy_storage_secret}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000" # S3 API — must stay browser-reachable: presigned uploads target it directly
+      - "9001:9001" # web console
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-nawy}:${POSTGRES_PASSWORD:-nawy_local_secret}@postgres:5432/${POSTGRES_DB:-nawy_apartments}?schema=public
+      # Internal endpoint: how the API container reaches storage.
+      S3_ENDPOINT: http://minio:9000
+      # Public endpoint: how the *browser* reaches storage — presigned URLs are signed against it.
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-apartment-images}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-nawy-storage}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-nawy_storage_secret}
+      S3_FORCE_PATH_STYLE: "true"
+      MAX_IMAGE_SIZE_MB: ${MAX_IMAGE_SIZE_MB:-5}
+      MAX_IMAGES_PER_APARTMENT: ${MAX_IMAGES_PER_APARTMENT:-10}
+      # Seeds sample projects/apartments (with photos) into an empty database on boot.
+      SEED_ON_START: ${SEED_ON_START:-true}
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/api/v1/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 90s # first boot runs migrations + seeding (downloads sample photos)
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Baked into the Next build: rewrite destinations for /api and /storage.
+        INTERNAL_API_URL: http://backend:4000
+        INTERNAL_STORAGE_URL: http://minio:9000/${S3_BUCKET:-apartment-images}
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      # Server Components fetch the API over the internal Docker network (runtime).
+      INTERNAL_API_URL: http://backend:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  minio_data:

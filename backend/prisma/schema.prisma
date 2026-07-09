@@ -1,0 +1,74 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// A real-estate development (compound) that apartments belong to.
+model Project {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  city        String?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  apartments Apartment[]
+
+  @@map("projects")
+}
+
+enum ApartmentStatus {
+  AVAILABLE
+  RESERVED
+  SOLD
+}
+
+/// A single listed unit inside a project.
+model Apartment {
+  id          String          @id @default(uuid())
+  unitName    String
+  unitNumber  String
+  description String
+  /// Listing price in whole currency units; Decimal to avoid floating-point money.
+  price       Decimal         @db.Decimal(12, 2)
+  currency    String          @default("EGP")
+  bedrooms    Int
+  bathrooms   Int
+  areaSqm     Int
+  floor       Int?
+  amenities   String[]
+  status      ApartmentStatus @default(AVAILABLE)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  projectId String
+  project   Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  images    ApartmentImage[]
+
+  /// A unit number is unique within its project (not globally).
+  @@unique([projectId, unitNumber])
+  @@index([unitName])
+  @@index([unitNumber])
+  @@index([createdAt])
+  @@index([price])
+  @@map("apartments")
+}
+
+/// A photo stored in S3-compatible object storage; only the key is persisted —
+/// public URLs are derived at read time so the bucket/domain can change freely.
+model ApartmentImage {
+  id        String   @id @default(uuid())
+  s3Key     String   @unique
+  sortOrder Int      @default(0)
+  isCover   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  apartmentId String
+  apartment   Apartment @relation(fields: [apartmentId], references: [id], onDelete: Cascade)
+
+  @@map("apartment_images")
+}
