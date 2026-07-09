@@ -17,12 +17,8 @@ npm-debug.log*
 .DS_Store
 
 # --- Markdown documentation ---
-# All markdown is ignored by default; README and the design docs are tracked
-# explicitly. To stop publishing a doc, re-comment its line below.
+# All markdown is ignored by default; README and the architecture-decisions
+# doc are tracked explicitly. To publish another doc, un-ignore it here.
 *.md
 !/README.md
 !docs/architecture-decisions.md
-!docs/object-storage.md
-!docs/error-handling.md
-!docs/rendering-strategy.md
-!docs/search-and-filter.md

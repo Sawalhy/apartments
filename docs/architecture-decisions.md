@@ -8,19 +8,19 @@ Every significant decision in this project, with the alternatives considered and
 
 **Alternatives:** Express, Fastify, Koa (all + TypeScript).
 
-**Why Nest:** the assignment weights *code quality* and *structure & documentation* right after functionality. Nest bakes both in: modules and dependency injection give the project a conventional, instantly-readable layout; `class-validator` DTOs give declarative request validation; and `@nestjs/swagger` generates the OpenAPI spec **from the code**, so the docs cannot drift from reality.
+**Why Nest:** modules and dependency injection give the project a conventional, instantly-readable layout; `class-validator` DTOs give declarative request validation; and `@nestjs/swagger` generates the OpenAPI spec **from the code**, so the API documentation cannot drift from reality.
 
 **Tradeoff:** for a seven-endpoint API, Nest is heavier than Express — more abstraction, decorators, DI indirection. Accepted: the structure and free OpenAPI generation pay for themselves even at this size, and the app has obvious growth seams (auth guard, caching interceptor, more modules).
 
 ## 2. PostgreSQL + Prisma, normalized schema
 
-**Alternatives:** MongoDB (allowed by the assignment); TypeORM or raw SQL for access.
+**Alternatives:** MongoDB; TypeORM or raw SQL for access.
 
-**Why Postgres:** apartment listings are relational at their core — units belong to projects, photos belong to units, and the bonus search spans a join (`project.name`). Foreign keys and unique constraints (`@@unique([projectId, unitNumber])`) push data integrity into the database instead of application code.
+**Why Postgres:** apartment listings are relational at their core — units belong to projects, photos belong to units, and search spans a join (`project.name`). Foreign keys and unique constraints (`@@unique([projectId, unitNumber])`) push data integrity into the database instead of application code.
 
 **Why Prisma:** fully typed queries against the schema (a `where` clause with a typo does not compile), first-class migrations, and readable data access. TypeORM is more "Nest-native" but looser on types; raw SQL is more control than this project needs.
 
-**Version pin:** Prisma is pinned to the v6 line. Prisma 7 landed recently with a breaking configuration model (driver adapters, `prisma.config.ts`); for a deliverable that must run first-try on a reviewer's machine, the battle-tested major wins over the newest one.
+**Version pin:** Prisma is pinned to the v6 line. Prisma 7 landed recently with a breaking configuration model (driver adapters, `prisma.config.ts`); for a project that must run first-try from a fresh clone, the battle-tested major wins over the newest one.
 
 **Schema shape:** `Project → Apartment → ApartmentImage`, rather than a flat table with a `project` string column. Real-estate data genuinely has this shape; it makes the project filter a foreign-key lookup instead of a string match, and photos get ordering (`sortOrder`) and a `isCover` flag.
 
@@ -43,19 +43,19 @@ Every significant decision in this project, with the alternatives considered and
 
 **Why direct-to-storage at all:** the API never proxies file bytes — no large-body handling, no upload traffic through the Node process. This is the industry-standard pattern for user uploads, and because it targets the S3 API it works unchanged against any S3-compatible object store (MinIO here).
 
-**Why POST policies over PUT:** a presigned PUT cannot reliably enforce a size limit — the signature covers the URL, not the body length. A POST *policy* can: `content-length-range` and an exact `Content-Type` condition are part of the signed policy document, so **the storage layer itself rejects** an oversized or mistyped upload even if a client bypasses the UI entirely. Full flow and defense layers in [object-storage.md](object-storage.md).
+**Why POST policies over PUT:** a presigned PUT cannot reliably enforce a size limit — the signature covers the URL, not the body length. A POST *policy* can: `content-length-range` and an exact `Content-Type` condition are part of the signed policy document, so **the storage layer itself rejects** an oversized or mistyped upload even if a client bypasses the UI entirely. (The content-type condition binds the *declared* MIME type; the files' bytes are not sniffed — a limitation noted under scope cuts.)
 
 **Confirm step:** uploads become database records only after the backend HEAD-verifies each object (exists, size, content type). The storage object is the source of truth, not the client's claim.
 
 ## 5. Error handling: domain exceptions + one global filter
 
-Services throw domain errors (`EntityNotFoundError`, `DuplicateEntityError`…) that know nothing about HTTP. One global exception filter maps them — plus validation failures, Prisma errors, and anything unexpected — into a single response envelope. Full write-up in [error-handling.md](error-handling.md).
+Services throw domain errors (`EntityNotFoundError`, `DuplicateEntityError`…) that know nothing about HTTP. One global exception filter maps them — plus validation failures, Prisma errors, and anything unexpected — into a single response envelope (`statusCode/error/message/details?/path/timestamp`), logging internals server-side without leaking them to clients.
 
 **Why:** out of the box, different failure sources produce differently-shaped responses, and raw Prisma errors can leak internals as 500s. One choke point gives clients a single contract and keeps business logic transport-free (and unit-testable without HTTP).
 
 ## 6. SSR-first frontend, client components only where interactive
 
-Listing and details pages are Server Components (SEO, fast first paint, no client data fetching); the search bar, gallery, and create form are Client Components (they own interaction). Search state lives in the URL. Full write-up in [rendering-strategy.md](rendering-strategy.md).
+Listing and details pages are Server Components (SEO, fast first paint, no client data fetching); only the genuinely interactive pieces — search bar, image gallery, create form — are Client Components. Search and filter state lives in the URL, so the server re-renders results while the search bar stays responsive (`router.replace` inside a `useTransition`, with old results visible until new ones stream in behind `Suspense`). URL state also makes every filtered view shareable and back/forward-friendly.
 
 ## 7. No TanStack Query (or other client data library)
 
@@ -74,7 +74,7 @@ The browser never calls the backend or storage cross-origin:
 - `/api/*` → Next.js rewrite → backend (internal Docker DNS)
 - `/storage/*` → Next.js rewrite → MinIO (photo serving)
 
-**Why:** zero CORS configuration anywhere, internal service names stay internal, and one origin in the browser. It also quietly solves a real containerization trap: the next/image optimizer fetches source images *from inside the frontend container*, where a browser-facing URL like `localhost:9000` points at the wrong host. The `/storage` proxy gives one URL that is valid from both the browser and the container. (The exception that proves the rule: presigned uploads go direct to storage by design — that path is signed, size-capped, and covered in the storage doc.)
+**Why:** zero CORS configuration anywhere, internal service names stay internal, and one origin in the browser. It also quietly solves a real containerization trap: the next/image optimizer fetches source images *from inside the frontend container*, where a browser-facing URL like `localhost:9000` points at the wrong host. The `/storage` proxy gives one URL that is valid from both the browser and the container. (The exception that proves the rule: presigned uploads go direct to storage by design — that path is signed and size-capped.)
 
 ## 10. Config validated at boot
 
@@ -92,7 +92,8 @@ All environment variables pass through one `class-validator`-validated class bef
 
 Documented rather than silent:
 
-- **No authentication.** Write endpoints are open — acceptable for an assignment demo, unacceptable in production, where they would get an auth guard (JWT/session) before anything else. The module structure leaves an obvious seam.
+- **No authentication.** Write endpoints are open — fine for a self-contained demo, unacceptable in production, where they would get an auth guard (JWT/session) before anything else. The module structure leaves an obvious seam.
+- **No content sniffing on uploads.** The upload pipeline enforces size and *declared* content type at the storage layer, but does not inspect file bytes (magic numbers). Production hardening would add server-side validation or an upload-scanning step.
 - **No server-side image resizing.** Next.js image optimization already delivers responsive, lazily-loaded, format-negotiated variants at display time. Generating thumbnails at upload (a background worker + `sharp`) becomes worthwhile once original sizes or traffic grow.
-- **Automated tests deferred** (explicit request). The architecture stays test-ready: controllers are thin pass-throughs, logic lives in services that depend on injectable seams (`PrismaService`, `StorageService`), domain errors are plain classes, and mappers are pure functions.
-- **No orphaned-upload cleanup job.** An uploaded-but-never-confirmed object is possible (browser closed mid-flow). The fix is an object-storage lifecycle rule or a periodic sweep comparing storage keys to database rows — designed in the storage doc, not built.
+- **Automated tests deferred.** A deliberate cut to prioritize a complete, working feature set; the architecture stays test-ready: controllers are thin pass-throughs, logic lives in services that depend on injectable seams (`PrismaService`, `StorageService`), domain errors are plain classes, and mappers are pure functions.
+- **No orphaned-upload cleanup job.** An uploaded-but-never-confirmed object is possible (browser closed mid-flow). The fix is an object-storage lifecycle rule or a periodic sweep comparing storage keys to database rows — designed, not built.

@@ -111,7 +111,7 @@ export function SearchFilterBar({ projects }: { projects: Project[] }) {
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         <Select
           aria-label="Filter by project"
           value={searchParams.get('project') ?? ''}
@@ -176,12 +176,13 @@ export function SearchFilterBar({ projects }: { projects: Project[] }) {
             </option>
           ))}
         </Select>
+      </div>
 
+      <div className="flex">
         <Button
           variant="ghost"
           onClick={handleClear}
           disabled={!hasActiveFilters}
-          className="justify-self-start"
         >
           <X aria-hidden className="size-4" />
           Clear

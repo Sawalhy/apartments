@@ -95,13 +95,7 @@ npm run dev
 
 ## Design notes
 
-Key decisions (framework choice, data model, pagination style, upload architecture, SSR/CSR split, error-handling strategy) are documented in `docs/`:
-
-- `docs/architecture-decisions.md` — every significant decision, with alternatives and tradeoffs
-- `docs/object-storage.md` — the MinIO photo-upload pipeline, end to end
-- `docs/error-handling.md` — the error model, backend to frontend
-- `docs/rendering-strategy.md` — what renders on the server vs the client, and why
-- `docs/search-and-filter.md` — how search works, from URL to SQL
+Key decisions (framework choice, data model, pagination style, upload architecture, SSR/CSR split, error-handling strategy) are documented in [`docs/architecture-decisions.md`](docs/architecture-decisions.md) — every significant decision, with the alternatives considered and tradeoffs.
 
 ## Assignment notes
 
