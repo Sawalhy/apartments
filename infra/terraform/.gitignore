@@ -1,0 +1,12 @@
+# Terraform state can contain secrets — never commit it.
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+
+# Your real variable values (incl. db_password).
+terraform.tfvars
+
+# Saved plan files embed every variable value, db_password included.
+tfplan*
+*.tfplan

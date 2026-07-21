@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (which is gitignored) and set a strong password.
+#
+#   cp terraform.tfvars.example terraform.tfvars
+#
+# Only db_password is required; the rest have sensible defaults.
+
+db_password = "change-me-to-a-strong-password"
+
+# region        = "eu-central-1"
+# project_name  = "nawy-demo"
+# seed_on_start = true
